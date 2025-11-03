@@ -1,0 +1,644 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AscendReady — Smart Resume & Portfolio Analyzer</title>
+
+  <!-- Tailwind -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Poppins:wght@500;700&display=swap" rel="stylesheet">
+
+  <!-- Icons -->
+  <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.js"></script>
+
+  <!-- pdf.js (stable 2.x) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
+  <script>
+    const pdfjsLib = window['pdfjsLib'];
+    pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.worker.min.js";
+    window._pdfjsLib = pdfjsLib;
+  </script>
+
+  <!-- mammoth.js (DOCX) -->
+  <script src="https://unpkg.com/mammoth/mammoth.browser.min.js"></script>
+
+  <!-- jsPDF + AutoTable -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.4/jspdf.plugin.autotable.min.js"></script>
+
+  <style>
+    /* ===== AscendReady "Midnight Aurora" theme v2 ===== */
+    :root{
+      --primary:#7c3aed;     /* violet-600 */
+      --primary-2:#a78bfa;   /* violet-300 */
+      --accent:#22d3ee;      /* cyan-400 */
+      --bg1:#0b1220;
+      --bg2:#0f172a;
+      --surface:#0e1726;
+      --surface-2:#0b1324;
+      --border:#1e293b;
+      --text:#e5e7eb;
+      --text-muted:#cbd5e1;
+      --muted:#94a3b8;
+      --good:#22c55e;
+      --radius:16px;
+    }
+    html,body{height:100%}
+    body{
+      font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, "Helvetica Neue", Arial, "Noto Sans";
+      color:var(--text);
+      background:
+        radial-gradient(900px 500px at 10% -10%, rgba(124,58,237,.18) 0%, transparent 60%),
+        radial-gradient(900px 500px at 100% 0%, rgba(34,211,238,.18) 0%, transparent 60%),
+        linear-gradient(180deg, var(--bg1), var(--bg2) 40%);
+    }
+    h1,h2,h3{font-family:Poppins, Inter, sans-serif}
+    a{color:#93c5fd}
+    .card{
+      border-radius: calc(var(--radius) + 4px);
+      background:linear-gradient(180deg, var(--surface), var(--surface-2));
+      border:1px solid var(--border);
+      box-shadow:0 12px 32px rgba(0,0,0,.35)
+    }
+    .btn{
+      display:inline-flex;align-items:center;gap:.6rem;
+      padding:.8rem 1.1rem;
+      border-radius: calc(var(--radius) + 2px);
+      border:1px solid var(--border);
+      font-weight:700;
+      letter-spacing:.2px;
+      transition: transform .08s ease, box-shadow .2s ease, background .2s ease, border-color .2s ease;
+    }
+    .btn:active{ transform: translateY(1px); }
+    .btn-primary{
+      background:linear-gradient(90deg,var(--primary),var(--primary-2));
+      color:#fff;border-color:transparent;
+      box-shadow:0 8px 24px rgba(124,58,237,.35);
+    }
+    .btn-primary:hover{ filter:brightness(1.08); }
+    .btn-ghost{background:transparent;color:var(--text)}
+    .btn-outline{background:transparent;color:var(--accent);border-color:var(--accent)}
+    .btn-outline:hover{ box-shadow:0 0 0 3px rgba(34,211,238,.25) inset; }
+    .progress{height:12px;border-radius:999px;background:#1f2937;position:relative;overflow:hidden}
+    .progress>span{position:absolute;inset:0 auto 0 0;width:0%;background:linear-gradient(90deg,var(--primary),var(--primary-2));transition:width .6s ease}
+    .pill{display:inline-block;font-size:.78rem;font-weight:800;padding:.2rem .6rem;border-radius:999px;border:1px solid #334155;color:#bfdbfe;background:#1e293b}
+    .tag{display:inline-flex;align-items:center;padding:.3rem .6rem;border-radius:999px;font-size:.78rem;font-weight:700;background:#0b1220;color:#cbd5e1;border:1px solid var(--border)}
+    .tag-danger{background:rgba(244,63,94,.12);color:#fecaca;border:1px solid rgba(244,63,94,.35);cursor:pointer}
+    .tag-good{background:rgba(34,197,94,.12);color:#bbf7d0;border:1px solid rgba(34,197,94,.35)}
+    .stickyglass{position:sticky;top:0;z-index:50;backdrop-filter:blur(10px);background:rgba(11,18,32,.7);border-bottom:1px solid var(--border)}
+
+    /* Input surfaces */
+    textarea, input{
+      background:#0b1220; color:var(--text); border:1px solid var(--border); border-radius: calc(var(--radius) + 2px);
+    }
+    textarea:focus, input:focus{ outline:none; box-shadow:0 0 0 3px rgba(34,211,238,.25); border-color:var(--accent); }
+    pre{color:#cbd5e1}
+  </style>
+</head>
+<body>
+  <!-- Sticky Header / CTA -->
+  <div class="stickyglass">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="rounded-xl bg-[var(--primary)] text-white p-2 shadow">
+          <i data-lucide="tune" class="w-5 h-5"></i>
+        </div>
+        <span class="text-lg md:text-xl font-bold tracking-tight">AscendReady</span>
+      </div>
+      <div class="hidden md:flex items-center gap-3">
+        <button id="ctaUpload" class="btn btn-primary"><i data-lucide="file-up" class="w-4 h-4"></i>Upload Resume</button>
+        <button id="ctaJD" class="btn btn-outline"><i data-lucide="file-text" class="w-4 h-4"></i>Paste JD</button>
+        <button id="ctaAnalyze" class="btn btn-ghost border border-[var(--border)]"><i data-lucide="sparkles" class="w-4 h-4"></i>Analyze Now</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- HERO (no static demo card) -->
+  <section class="relative">
+    <div class="max-w-7xl mx-auto px-4 py-16 md:py-22 grid md:grid-cols-1 gap-8 items-center">
+      <div class="max-w-3xl">
+        <h1 class="text-3xl md:text-5xl font-extrabold leading-tight tracking-tight">
+          Elevate Your Resume. <span class="text-[var(--accent)]">Generate a Portfolio</span> in Minutes.
+        </h1>
+        <p class="text-slate-300 mt-4 text-lg">Upload your resume, paste a job description, and get an ATS score, keyword gaps, prioritized fixes, and a one-click portfolio export — all locally.</p>
+        <div class="mt-6 flex flex-wrap gap-3">
+          <button id="heroUpload" class="btn btn-primary"><i data-lucide="file-up" class="w-4 h-4"></i>Upload Resume</button>
+          <button id="heroJD" class="btn btn-outline"><i data-lucide="file-text" class="w-4 h-4"></i>Paste Job Description</button>
+          <button id="heroAnalyze" class="btn btn-ghost border border-[var(--border)]"><i data-lucide="sparkles" class="w-4 h-4"></i>Analyze Now</button>
+        </div>
+        <div class="mt-6 flex items-center gap-5 text-sm text-slate-300">
+          <span class="inline-flex items-center gap-1"><i data-lucide="shield-check" class="w-4 h-4"></i> Local only</span>
+          <span class="inline-flex items-center gap-1"><i data-lucide="file-badge" class="w-4 h-4"></i> Export PDF/HTML</span>
+          <span class="inline-flex items-center gap-1"><i data-lucide="sparkles" class="w-4 h-4"></i> Keyword Smart Tags</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- HOW IT WORKS -->
+  <section class="max-w-7xl mx-auto px-4 py-10">
+    <h2 class="text-2xl md:text-3xl font-bold">How it Works</h2>
+    <div class="grid md:grid-cols-3 gap-6 mt-6">
+      <div class="card p-6">
+        <div class="rounded-xl bg-[color:rgba(124,58,237,.15)] w-10 h-10 flex items-center justify-center mb-3">
+          <i data-lucide="file-up" class="w-5 h-5 text-[var(--accent)]"></i></div>
+        <div class="font-semibold text-white">1) Upload</div>
+        <p class="text-sm text-slate-300 mt-1">Drop a PDF/DOCX resume and optionally paste the JD.</p>
+      </div>
+      <div class="card p-6">
+        <div class="rounded-xl bg-[color:rgba(124,58,237,.15)] w-10 h-10 flex items-center justify-center mb-3">
+          <i data-lucide="gauge" class="w-5 h-5 text-[var(--accent)]"></i></div>
+        <div class="font-semibold text-white">2) Analyze</div>
+        <p class="text-sm text-slate-300 mt-1">Get ATS score, strengths, suggestions, and keyword gaps.</p>
+      </div>
+      <div class="card p-6">
+        <div class="rounded-xl bg-[color:rgba(124,58,237,.15)] w-10 h-10 flex items-center justify-center mb-3">
+          <i data-lucide="briefcase" class="w-5 h-5 text-[var(--accent)]"></i></div>
+        <div class="font-semibold text-white">3) Improve & Export</div>
+        <p class="text-sm text-slate-300 mt-1">Generate a portfolio page and export results as PDF/HTML.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- MAIN APP -->
+  <main class="max-w-7xl mx-auto px-4 pb-16" id="appRoot">
+    <!-- Inputs -->
+    <section class="grid md:grid-cols-2 gap-6" id="inputs">
+      <!-- Upload -->
+      <div class="card p-6">
+        <h2 class="font-semibold mb-3">Upload your resume</h2>
+        <div id="dropzone" class="flex flex-col items-center justify-center gap-4 border-2 border-dashed border-slate-700 hover:border-slate-500 rounded-2xl p-8 text-center cursor-pointer transition">
+          <div class="rounded-full bg-slate-800 p-3"><i data-lucide="file-up" class="w-6 h-6 text-slate-300"></i></div>
+          <div>
+            <p class="font-medium">Drop PDF or DOCX here</p>
+            <p class="text-sm text-slate-400">or click to browse</p>
+          </div>
+          <input type="file" id="resumeInput" accept=".pdf,.docx,.DOCX,.PDF" class="hidden" />
+        </div>
+        <div class="mt-4 text-sm text-slate-300" id="fileMeta"></div>
+        <div class="mt-5 flex flex-wrap items-center gap-3">
+          <button id="btnAnalyze" class="btn btn-primary"><i data-lucide="sparkles" class="w-4 h-4"></i> Analyze</button>
+          <button id="btnReset" class="btn btn-ghost border border-[var(--border)]"><i data-lucide="rotate-ccw" class="w-4 h-4"></i> Reset</button>
+          <button id="btnDownloadReport" class="btn btn-ghost hidden border border-[var(--border)]"><i data-lucide="download" class="w-4 h-4"></i> JSON</button>
+          <button id="btnPDF" class="btn btn-ghost hidden border border-[var(--border)]"><i data-lucide="file-down" class="w-4 h-4"></i> PDF Report</button>
+          <button id="btnCSV" class="btn btn-ghost hidden border border-[var(--border)]"><i data-lucide="table" class="w-4 h-4"></i> CSV Keywords</button>
+          <button id="btnLoadLast" class="btn btn-outline"><i data-lucide="history" class="w-4 h-4"></i> Load Last</button>
+        </div>
+        <p class="mt-3 text-xs text-slate-400">Tip: filename like <span style="font-family:monospace">Firstname_Lastname_Resume.pdf</span> helps ATS.</p>
+      </div>
+
+      <!-- JD -->
+      <div class="card p-6" id="jdbox">
+        <h2 class="font-semibold mb-3">(Optional) Paste Job Description</h2>
+        <textarea id="jobDesc" placeholder="Paste the JD to tailor keyword matching and suggestions…" class="w-full h-56 resize-y p-3"></textarea>
+        <p class="text-xs text-slate-400 mt-2">If JD is present, AscendReady computes <strong>match %</strong> and lists <strong>missing keywords</strong> when you click Analyze.</p>
+      </div>
+    </section>
+
+    <!-- Results -->
+    <section id="results" class="mt-8 hidden">
+      <div class="grid lg:grid-cols-3 gap-6">
+        <!-- Score -->
+        <div class="card p-6">
+          <div class="flex items-center justify-between">
+            <h3 class="font-semibold">ATS Score</h3>
+            <span id="scoreBadge" class="pill">—</span>
+          </div>
+          <div class="mt-4 progress"><span id="scoreBar"></span></div>
+          <div class="mt-2 text-sm text-slate-300" id="scoreText">Waiting…</div>
+          <ul class="mt-4 text-sm space-y-1 text-slate-200" id="scoreReasons"></ul>
+        </div>
+
+        <!-- Strengths -->
+        <div class="card p-6">
+          <h3 class="font-semibold">Strengths</h3>
+          <ul id="strengths" class="mt-3 text-sm space-y-2 list-disc pl-4"></ul>
+        </div>
+
+        <!-- Suggestions -->
+        <div class="card p-6">
+          <div class="flex items-center justify-between">
+            <h3 class="font-semibold">Suggestions</h3>
+            <span class="tag">prioritized</span>
+          </div>
+          <ol id="suggestions" class="mt-3 text-sm space-y-2 list-decimal pl-4"></ol>
+        </div>
+      </div>
+
+      <!-- Keywords + Smart Tags -->
+      <div class="grid lg:grid-cols-2 gap-6 mt-6">
+        <div class="card p-6">
+          <div class="flex items-center justify-between">
+            <h3 class="font-semibold">Keyword Match (vs JD)</h3>
+            <span id="kwPct" class="pill">—</span>
+          </div>
+          <p class="text-sm text-slate-300">Click a missing keyword to get a ready-to-use line with that term.</p>
+          <div class="mt-2 progress"><span id="kwBar"></span></div>
+          <div class="mt-4">
+            <h4 class="text-sm font-semibold mb-1">Top Missing Buckets</h4>
+            <div id="missingBuckets" class="space-y-3 text-sm"></div>
+          </div>
+          <details class="mt-3">
+            <summary class="text-sm font-semibold cursor-pointer">Full Missing List (click to generate a line)</summary>
+            <div id="kwMissingAll" class="mt-2 flex flex-wrap gap-2"></div>
+          </details>
+          <div class="mt-4">
+            <h4 class="text-sm font-semibold mb-1">Matched from JD</h4>
+            <div id="kwPresent" class="flex flex-wrap gap-2"></div>
+          </div>
+          <div class="mt-5">
+            <h4 class="text-sm font-semibold mb-1">Smart Lines</h4>
+            <div id="smartLines" class="text-sm bg-[#0b1220] border border-[var(--border)] rounded-2xl p-3 max-h-40 overflow-auto"></div>
+          </div>
+        </div>
+
+        <!-- Extracted text -->
+        <div class="card p-6">
+          <div class="flex items-center justify-between">
+            <h3 class="font-semibold">Extracted Plain Text</h3>
+            <span id="textWarn" class="tag tag-danger hidden">Low text (possibly scanned PDF)</span>
+          </div>
+          <pre id="rawText" class="mt-3 text-xs whitespace-pre-wrap" style="font-family: ui-monospace, Menlo, Monaco, Consolas, monospace; max-height: 320px; overflow:auto;"></pre>
+        </div>
+      </div>
+
+      <!-- Portfolio CTA -->
+      <div class="mt-6 flex flex-wrap gap-3">
+        <button id="btnOpenPortfolio" class="btn btn-outline"><i data-lucide="briefcase" class="w-4 h-4"></i> Generate Portfolio</button>
+        <button id="btnExportPortfolioHTML" class="btn btn-ghost hidden border border-[var(--border)]"><i data-lucide="download" class="w-4 h-4"></i> Export Portfolio (HTML)</button>
+        <button id="btnExportPortfolioPDF" class="btn btn-ghost hidden border border-[var(--border)]"><i data-lucide="file-down" class="w-4 h-4"></i> Export Portfolio (PDF)</button>
+      </div>
+    </section>
+  </main>
+
+  <!-- FEATURES / BENEFITS -->
+  <section class="max-w-7xl mx-auto px-4 py-10 grid md:grid-cols-3 gap-6">
+    <div class="card p-6">
+      <div class="font-semibold flex items-center gap-2"><i data-lucide="gauge" class="w-5 h-5 text-[var(--accent)]"></i> ATS Score</div>
+      <p class="text-sm text-slate-300 mt-2">Objective scoring with contact, sections, verbs, metrics, and JD match weighting.</p>
+    </div>
+    <div class="card p-6">
+      <div class="font-semibold flex items-center gap-2"><i data-lucide="list-plus" class="w-5 h-5 text-[var(--accent)]"></i> Keyword Analysis</div>
+      <p class="text-sm text-slate-300 mt-2">Light stemming + buckets for hard skills, platforms, certs, soft skills.</p>
+    </div>
+    <div class="card p-6">
+      <div class="font-semibold flex items-center gap-2"><i data-lucide="briefcase" class="w-5 h-5 text-[var(--accent)]"></i> Portfolio Generator</div>
+      <p class="text-sm text-slate-300 mt-2">Turn your resume into a clean, sharable portfolio sectioned by Experience, Projects, Skills.</p>
+    </div>
+  </section>
+
+  <!-- About & Footer -->
+  <section class="max-w-7xl mx-auto px-4 pb-6">
+    <div class="card p-6 md:p-8">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+        <div>
+          <h4 class="text-xl font-bold">About</h4>
+          <p class="text-slate-300 text-sm mt-1">
+            Built by <strong>Ram Kiran Madhabatulla</strong>. AscendReady makes resume tailoring fast, fair, and practical for real-world applications.
+          </p>
+        </div>
+        <div class="flex gap-4 text-sm"></div>
+      </div>
+    </div>
+    <footer class="text-center text-slate-400 text-sm py-6">© <span id="y"></span> AscendReady • <a href="mailto:hello@example.com" class="underline">hello@example.com</a></footer>
+  </section>
+
+  <!-- Portfolio Modal -->
+  <div id="portfolioModal" class="fixed inset-0 hidden items-center justify-center p-4 bg-black/50">
+    <div class="card w-[min(900px,95vw)] p-5 md:p-7">
+      <div class="flex items-center justify-between">
+        <div class="text-xl font-bold">Portfolio Preview</div>
+        <button id="closePortfolio" class="btn btn-ghost border border-[var(--border)]"><i data-lucide="x" class="w-4 h-4"></i> Close</button>
+      </div>
+      <div id="portfolioRoot" class="mt-4"></div>
+    </div>
+  </div>
+
+  <script>
+    // Icons
+    window.addEventListener('DOMContentLoaded', () => { if (window.lucide) lucide.createIcons(); document.getElementById('y').textContent = new Date().getFullYear(); });
+
+    // ====== Elements ======
+    const resumeInput = document.getElementById('resumeInput');
+    const dropzone = document.getElementById('dropzone');
+    const fileMeta = document.getElementById('fileMeta');
+    const btnAnalyze = document.getElementById('btnAnalyze');
+    const btnReset = document.getElementById('btnReset');
+    const btnDownloadReport = document.getElementById('btnDownloadReport');
+    const btnPDF = document.getElementById('btnPDF');
+    const btnCSV = document.getElementById('btnCSV');
+    const btnLoadLast = document.getElementById('btnLoadLast');
+    const jobDescEl = document.getElementById('jobDesc');
+
+    const results = document.getElementById('results');
+    const scoreBadge = document.getElementById('scoreBadge');
+    const scoreBar = document.getElementById('scoreBar');
+    const scoreText = document.getElementById('scoreText');
+    const scoreReasons = document.getElementById('scoreReasons');
+    const strengthsEl = document.getElementById('strengths');
+    const suggestionsEl = document.getElementById('suggestions');
+
+    const kwPct = document.getElementById('kwPct');
+    const kwBar = document.getElementById('kwBar');
+    const kwPresent = document.getElementById('kwPresent');
+    const kwMissingAll = document.getElementById('kwMissingAll');
+    const missingBuckets = document.getElementById('missingBuckets');
+    const smartLines = document.getElementById('smartLines');
+
+    const rawText = document.getElementById('rawText');
+    const textWarn = document.getElementById('textWarn');
+    const inputs = document.getElementById('inputs');
+    const jdBox = document.getElementById('jdbox');
+
+    const ctaUpload = document.getElementById('ctaUpload');
+    const ctaJD = document.getElementById('ctaJD');
+    const ctaAnalyze = document.getElementById('ctaAnalyze');
+    const heroUpload = document.getElementById('heroUpload');
+    const heroJD = document.getElementById('heroJD');
+    const heroAnalyze = document.getElementById('heroAnalyze');
+
+    const btnOpenPortfolio = document.getElementById('btnOpenPortfolio');
+    const btnExportPortfolioHTML = document.getElementById('btnExportPortfolioHTML');
+    const btnExportPortfolioPDF = document.getElementById('btnExportPortfolioPDF');
+    const portfolioModal = document.getElementById('portfolioModal');
+    const closePortfolio = document.getElementById('closePortfolio');
+    const portfolioRoot = document.getElementById('portfolioRoot');
+
+    // Header/Hero CTAs
+    function scrollToInputs(){ inputs.scrollIntoView({ behavior:'smooth', block:'start' }); }
+    ctaUpload.addEventListener('click', () => { scrollToInputs(); resumeInput.click(); });
+    ctaJD.addEventListener('click', () => jdBox.scrollIntoView({ behavior:'smooth', block:'center' }));
+    ctaAnalyze.addEventListener('click', () => btnAnalyze.click());
+    heroUpload.addEventListener('click', () => { scrollToInputs(); resumeInput.click(); });
+    heroJD.addEventListener('click', () => jdBox.scrollIntoView({ behavior:'smooth', block:'center' }));
+    heroAnalyze.addEventListener('click', () => btnAnalyze.click());
+
+    // Dropzone
+    ['dragenter','dragover'].forEach(evt => dropzone.addEventListener(evt, e => { e.preventDefault(); e.stopPropagation(); dropzone.classList.add('border-[var(--accent)]'); }));
+    ['dragleave','drop'].forEach(evt => dropzone.addEventListener(evt, e => { e.preventDefault(); e.stopPropagation(); dropzone.classList.remove('border-[var(--accent)]'); }));
+    dropzone.addEventListener('drop', e => { const f = e.dataTransfer.files?.[0]; if (f) { resumeInput.files = e.dataTransfer.files; onFilePicked(f); }});
+    dropzone.addEventListener('click', () => resumeInput.click());
+    resumeInput.addEventListener('change', e => { const f = e.target.files?.[0]; if (f) onFilePicked(f); });
+    function onFilePicked(file){ fileMeta.innerHTML = `<span class="pill">${file.name}</span> <span class="tag">${(file.size/1024).toFixed(1)} KB</span>`; }
+
+    // Helpers
+    const clean = s => (s||'').replace(/\u0000/g,' ').replace(/\s+/g,' ').trim();
+    function tokenize(text){return clean(text.toLowerCase()).replace(/[^a-z0-9+.#\- ]/g,' ').split(/\s+/).filter(Boolean);}    
+    function unique(arr){return Array.from(new Set(arr));}
+    function stem(w){return w.replace(/(ing|ed|ly|es|s)$/,'').replace(/(ment|tion|tions|ities|ity|al|er|or|ers|ors)$/,'');}
+    function hasBullets(text){return /(^|\n)\s*([•\-–—\*]|\u2022|\u25cf)\s+/m.test(text) || /\n\d+\.\s+/.test(text);}    
+    function extractEmails(t){const re=/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/ig;return unique(t.match(re)||[]);}    
+    function extractPhones(t){const re=/(\+?\d[\d\s().-]{8,}\d)/g;return unique((t.match(re)||[]).map(s=>s.trim()));}
+    function extractLinks(t){const re=/(https?:\/\/[^\s)]+)|(linkedin\.com\/[^\s)]+)|(github\.com\/[^\s)]+)/ig;return unique(t.match(re)||[]);}    
+    function countActionVerbs(t){const verbs=['led','built','created','developed','designed','delivered','automated','optimized','improved','reduced','migrated','implemented','integrated','deployed','analyzed','modeled','forecasted','visualized','orchestrated','scripted','configured','managed','owned','launched','refactored','debugged','mentored','collaborated'];const bag=new Set(tokenize(t));return verbs.filter(v=>bag.has(v)).length;}
+    const stopWords=new Set(['and','the','for','with','from','that','this','are','was','were','will','shall','able','such','using','use','into','onto','over','under','per','via','etc','you','your','our','their','they','he','she','him','her','them','work','working','worked','year','years','month','months','responsible','responsibilities','role','roles','team','teams','company','organization','project','projects','resume','curriculum','vitae','cv','page','pages','strong','excellent','experienced','proven','about','job','title','location','preferred','preference','open','candidate','contract','type','within','identify','challenges','opportunities','drive','growth','maintain','standard','robust','processes','familiar','like','concepts','translate','complex']);
+
+    const hardSkillHints=['sql','python','r','excel','powerbi','tableau','lookerstudio','pbi','etl','pipeline','modeling','visualization','statistics','ml','machine','learning','gis','arcgis','qgis','cad','p6','unifier','sap','erp','snowflake','databricks','spark','pandas','numpy','dax','m','power','query','ssrs','ssas','ssms','spss'];
+    const platformHints=['azure','aws','gcp','oracle','salesforce','servicenow','linux','windows','vmware','kubernetes','docker','adobe','journey','analytics'];
+    const certHints=['pmp','aws','azure','gcp','oracle','scrum','csm','six','sigma','itil','security+','network+'];
+    const softSkillHints=['stakeholder','communication','presentation','cross-functional','initiative','collaboration','decision','leadership','mentorship','analytical','detail','meticulous','user-friendly'];
+
+    function extractJDKeywords(jdText){
+      const tokens = tokenize(jdText);
+      const originals = tokens.filter(t=>t.length>2 && !stopWords.has(t));
+      const stemMap=new Map();
+      originals.forEach(o=>{const st=stem(o); if(!stemMap.has(st)) stemMap.set(st,new Set()); stemMap.get(st).add(o);});
+      return stemMap;
+    }
+    function extractResumeStems(text){ const tokens=tokenize(text); return new Set(tokens.map(stem).filter(w=>w.length>2 && !stopWords.has(w))); }
+    function bucketize(words){
+      const lower=words.map(w=>w.toLowerCase());
+      const buckets={Hard_Skills:[],Platforms:[],Certifications:[],Soft_Skills:[],Other:[]};
+      lower.forEach((w,i)=>{ const orig=words[i];
+        if(hardSkillHints.some(h=>w.includes(h))) buckets.Hard_Skills.push(orig);
+        else if(platformHints.some(h=>w.includes(h))) buckets.Platforms.push(orig);
+        else if(certHints.some(h=>w.includes(h))) buckets.Certifications.push(orig);
+        else if(softSkillHints.some(h=>w.includes(h))) buckets.Soft_Skills.push(orig);
+        else buckets.Other.push(orig);
+      });
+      return buckets;
+    }
+    function renderBucket(container,title,arr){
+      const uniq=Array.from(new Set(arr)).slice(0,20); if(!uniq.length) return;
+      const wrap=document.createElement('div');
+      const h=document.createElement('div'); h.className='text-sm font-semibold mb-1'; h.textContent=`${title} (${uniq.length})`; wrap.appendChild(h);
+      const line=document.createElement('div'); line.className='flex flex-wrap gap-2';
+      uniq.forEach(k=>{ const s=document.createElement('span'); s.className='tag tag-danger'; s.textContent=k; s.title='Click to get a sample sentence'; s.addEventListener('click',()=>addSmartLine(k)); line.appendChild(s); });
+      wrap.appendChild(line); container.appendChild(wrap);
+    }
+
+    // File parsing
+    async function readFileAsArrayBuffer(file){ return new Promise((resolve,reject)=>{ const fr=new FileReader(); fr.onload=()=>resolve(fr.result); fr.onerror=reject; fr.readAsArrayBuffer(file); }); }
+    async function extractTextFromPDF(arrayBuffer){ const lib=window._pdfjsLib; const loadingTask=lib.getDocument({ data: arrayBuffer }); const pdf=await loadingTask.promise; let fullText=''; for(let i=1;i<=pdf.numPages;i++){ const page=await pdf.getPage(i); const content=await page.getTextContent(); fullText+=content.items.map(it=>it.str).join('\n')+'\n'; } return fullText; }
+    async function extractTextFromDOCX(arrayBuffer){ const { value } = await window.mammoth.convertToHtml({ arrayBuffer }); return value.replace(/<style[\s\S]*?<\/style>/gi,' ').replace(/<[^>]+>/g,'\n').replace(/&nbsp;/g,' ').replace(/\s+/g,' ').trim(); }
+    async function getResumeText(file){ const buf=await readFileAsArrayBuffer(file); const ext=file.name.toLowerCase().split('.').pop(); if(ext==='pdf') return extractTextFromPDF(buf); if(ext==='docx') return extractTextFromDOCX(buf); throw new Error('Unsupported file format. Please use PDF or DOCX.'); }
+
+    // Sections + scoring
+    function detectSections(text){ return { summary:/(summary|objective|profile)\b/i.test(text), experience:/(experience|work history|employment)\b/i.test(text), education:/(education|academics)\b/i.test(text), skills:/\bskills?\b/i.test(text), projects:/\bprojects?\b/i.test(text), certifications:/\b(certification|certifications|licenses?)\b/i.test(text) }; }
+
+    function scoreResume(text,jdText,fileName=''){
+      const words=tokenize(text); const wordCount=words.length; const emails=extractEmails(text); const phones=extractPhones(text); const links=extractLinks(text);
+      const bullets=hasBullets(text); const actionVerbCount=countActionVerbs(text); const metricsCount=(text.match(/[%$]\s?\d|[\s(]\d{1,3}(?:\.\d+)?%|saved|reduced|improved|increased|decreased/gi)||[]).length; const sections=detectSections(text); const fileBonus=/resume|cv/i.test(fileName)&&/[a-z].+_[a-z]/i.test(fileName)?2:0;
+      let lengthScore=wordCount<250?4:wordCount<=1100?10:6; const sectionWeights={summary:5,experience:10,education:6,skills:5,projects:3,certifications:1}; let sectionScore=0; for(const [k,w] of Object.entries(sectionWeights)){ if(sections[k]) sectionScore+=w; }
+      const contactScore=Math.min(10,(emails.length?4:0)+(phones.length?3:0)+(links.length?3:0)); const bulletScore=bullets?5:2; const verbScore=Math.min(10,actionVerbCount); const formatScore=10;
+
+      // JD match
+      let jdScore=0, kwStats={pct:0,present:[],missing:[],missingBuckets:null}, jdActive=false;
+      if(jdText && jdText.trim().length>10){ jdActive=true; const jdStemMap=extractJDKeywords(jdText); const resumeStems=extractResumeStems(text); const present=[], missing=[]; jdStemMap.forEach((origSet,st)=>{ const originals=Array.from(origSet); if(resumeStems.has(st)) present.push(originals[0]); else missing.push(originals[0]);}); const pct=(present.length+missing.length)?Math.round((present.length/(present.length+missing.length))*100):0; jdScore=Math.min(25,Math.round(pct*0.25)); const buckets=bucketize(missing); kwStats={ pct, present, missing, missingBuckets:buckets };
+      }
+      const total=Math.round(sectionScore+jdScore+contactScore+bulletScore+verbScore+lengthScore+formatScore+fileBonus);
+
+      const suggests=[]; const add=s=>suggests.push(s);
+      if(!sections.experience) add('[Content] Add an “Experience” section with 3–5 metric-led bullets per role.');
+      if(!sections.skills) add('[Content] Include a compact “Skills” section grouped by category.');
+      if(!sections.education) add('[Content] Add “Education” (degree • institution • year).');
+      if(actionVerbCount<8) add('[Writing] Start bullets with stronger action verbs (Automated, Optimized, Delivered…).');
+      if(metricsCount<3) add('[Impact] Add metrics (%/$/time) to show outcomes (e.g., “Reduced cycle time by 35%”).');
+      if(wordCount<300) add('[Depth] Expand bullets: what you did, how you did it, and impact.');
+      if(wordCount>1100) add('[Length] Trim to 1–2 pages; remove low-impact details & repetition.');
+      if(!links.some(l=>/linkedin\.com/i.test(l))) add('[Contact] Add a custom LinkedIn URL.');
+      if(!bullets) add('[Format] Convert paragraphs into concise bullets for ATS parsing.');
+      if(jdActive && kwStats.missing.length) add('[Keywords] Add missing role-specific terms (see “Top Missing Keywords”).');
+      const order=['[Content]','[Impact]','[Keywords]','[Writing]','[Format]','[Length]','[Contact]','[Depth]']; suggests.sort((a,b)=>(order.findIndex(k=>a.startsWith(k)))-(order.findIndex(k=>b.startsWith(k))));
+
+      const strengths=[]; if(sections.experience) strengths.push('Experience section detected.'); if(sections.skills) strengths.push('Skills section present.'); if(sections.education) strengths.push('Education section present.'); if(bullets) strengths.push('Uses bullet points for scannability.'); if(actionVerbCount>=10) strengths.push('Strong action-verb usage.'); if(metricsCount>=3) strengths.push('Good use of measurable outcomes.'); if(emails.length) strengths.push('Professional email present.'); if(phones.length) strengths.push('Phone number present.'); if(links.some(l=>/linkedin\.com/i.test(l))) strengths.push('LinkedIn link detected.');
+
+      return { total:Math.max(0,Math.min(100,total)), wordCount, bullets, actionVerbCount, metricsCount, strengths, suggests, jd:kwStats, jdActive, sections, emails, phones, links };
+    }
+
+    // ===== Persist =====
+    let lastReport = null; // for exports
+    function saveLast(){ if(!lastReport) return; try{ localStorage.setItem('ascendready:lastReport', JSON.stringify(lastReport)); }catch{} }
+    function loadLast(){ try{ const raw=localStorage.getItem('ascendready:lastReport'); if(!raw) return; const parsed=JSON.parse(raw); lastReport=parsed; hydrateFromReport(parsed); }catch(e){ alert('Could not load last report.'); } }
+    btnLoadLast.addEventListener('click', loadLast);
+
+    // ===== Analyze flow =====
+    btnAnalyze.addEventListener('click', analyze);
+    btnReset.addEventListener('click', ()=>{ resumeInput.value=''; jobDescEl.value=''; fileMeta.textContent=''; results.classList.add('hidden'); btnDownloadReport.classList.add('hidden'); btnPDF.classList.add('hidden'); btnCSV.classList.add('hidden'); kwPresent.innerHTML=''; kwMissingAll.innerHTML=''; missingBuckets.innerHTML=''; smartLines.innerHTML=''; kwPct.textContent='—'; kwBar.style.width='0%'; });
+
+    async function analyze(){
+      const file=resumeInput.files?.[0]; if(!file){ alert('Please upload a PDF or DOCX resume first.'); return; }
+      toggleAnalyzing(true);
+      try{
+        const text=await getResumeText(file); const jdText=jobDescEl.value||''; const r=scoreResume(text,jdText,file.name);
+        lastReport={ report:r, resumeFile:file.name, resumeText:text, jd: jdText, generatedAt:new Date().toISOString() };
+        saveLast();
+        hydrateFromReport(lastReport);
+      }catch(err){ console.error(err); alert('Failed to read file. Make sure it is a valid PDF or DOCX. '+(err?.message||'')); }
+      finally{ toggleAnalyzing(false); }
+    }
+
+    function hydrateFromReport(data){
+      const { report:r, resumeText } = data;
+      results.classList.remove('hidden'); rawText.textContent=resumeText||''; textWarn.classList.toggle('hidden', (resumeText||'').length>120);
+      scoreBadge.textContent=`${r.total}/100`; scoreBar.style.width=`${r.total}%`;
+      scoreText.textContent=`Word count: ${r.wordCount.toLocaleString()} • Action verbs: ${r.actionVerbCount} • Metrics: ${r.metricsCount} • Bulleted: ${r.bullets?'Yes':'No'}`;
+      scoreReasons.innerHTML='';
+      const li=document.createElement('li'); const presentSections=Object.entries(r.sections).filter(([k,v])=>v).map(([k])=>k).join(', ')||'—'; li.textContent=`Sections present: ${presentSections}`; scoreReasons.appendChild(li);
+      strengthsEl.innerHTML=''; (r.strengths.length?r.strengths:['Add core sections & contacts to unlock strengths.']).forEach(s=>{ const li=document.createElement('li'); li.textContent=s; strengthsEl.appendChild(li); });
+      suggestionsEl.innerHTML=''; (r.suggests.length?r.suggests:['Tailor bullets with metrics and mirror JD keywords.']).forEach(s=>{ const li=document.createElement('li'); li.textContent=s; suggestionsEl.appendChild(li); });
+      kwPresent.innerHTML=''; kwMissingAll.innerHTML=''; missingBuckets.innerHTML=''; smartLines.innerHTML='';
+      if(r.jdActive){
+        kwPct.textContent=`${r.jd.pct}%`; kwBar.style.width=`${r.jd.pct}%`;
+        r.jd.present.slice(0,80).forEach(k=>{ const span=document.createElement('span'); span.className='tag tag-good'; span.textContent=k; kwPresent.appendChild(span); });
+        const b=r.jd.missingBuckets;
+        renderBucket(missingBuckets,'Hard skills / Tools',b.Hard_Skills);
+        renderBucket(missingBuckets,'Platforms',b.Platforms);
+        renderBucket(missingBuckets,'Certifications',b.Certifications);
+        renderBucket(missingBuckets,'Soft skills',b.Soft_Skills);
+        Array.from(new Set(r.jd.missing)).forEach(k=>{ const span=document.createElement('span'); span.className='tag tag-danger'; span.textContent=k; span.title='Click to get a sample sentence'; span.addEventListener('click',()=>addSmartLine(k)); kwMissingAll.appendChild(span); });
+      } else {
+        kwPct.textContent='—'; kwBar.style.width='0%';
+        const info=document.createElement('div'); info.className='text-sm text-slate-300'; info.textContent='Paste a JD to compute match % and missing keywords.'; missingBuckets.appendChild(info);
+      }
+      btnDownloadReport.classList.remove('hidden'); btnPDF.classList.remove('hidden'); btnCSV.classList.toggle('hidden', !(r.jdActive && r.jd.missing.length));
+    }
+
+    function toggleAnalyzing(isOn){ btnAnalyze.disabled=isOn; btnAnalyze.innerHTML=isOn?'<span>Analyzing…</span>':'<i data-lucide="sparkles" class="w-4 h-4"></i> Analyze'; if(window.lucide && !isOn) lucide.createIcons(); }
+
+    // ===== Smart Lines =====
+    function addSmartLine(keyword){
+      const line = sampleLineFor(keyword);
+      const row=document.createElement('div'); row.className='flex items-start justify-between gap-2 py-1';
+      const p=document.createElement('p'); p.textContent='• '+line; p.className='flex-1'; row.appendChild(p);
+      const btn=document.createElement('button'); btn.className='btn btn-ghost border border-[var(--border)]'; btn.innerHTML='<i data-lucide="copy" class="w-4 h-4"></i> Copy'; btn.addEventListener('click',()=>{ navigator.clipboard.writeText(line); btn.textContent='Copied!'; setTimeout(()=>btn.innerHTML='<i data-lucide="copy" class="w-4 h-4"></i> Copy',1200); }); row.appendChild(btn);
+      smartLines.appendChild(row); if(window.lucide) lucide.createIcons();
+    }
+    function sampleLineFor(k){
+      const kw=k.toLowerCase();
+      if(hardSkillHints.some(h=>kw.includes(h))) return `Implemented ${k} pipelines to automate data flows, improving reliability and reducing manual effort by 30%.`;
+      if(platformHints.some(h=>kw.includes(h))) return `Deployed workloads on ${k} with least-privilege access and cost monitoring to meet security and budget targets.`;
+      if(certHints.some(h=>kw.includes(h))) return `Pursuing ${k} certification to formalize knowledge and align with team standards.`;
+      if(softSkillHints.some(h=>kw.includes(h))) return `Drove cross-functional ${k} to align stakeholders, unblock decisions, and deliver on schedule.`;
+      return `Added ${k} to role-specific accomplishments and aligned it to measurable outcomes.`;
+    }
+
+    // ===== Downloads / Reports =====
+    btnDownloadReport.onclick=()=>{ if(!lastReport) return; const r=lastReport.report; const data={ score:r.total, wordCount:r.wordCount, signals:{ verbs:r.actionVerbCount, metrics:r.metricsCount, bulleted:r.bullets }, sections:r.sections, strengths:r.strengths, suggestions:r.suggests, jd:{ pct:r.jd.pct, present:r.jd.present, missing:r.jd.missing }, generatedAt:new Date().toISOString(), resumeFile:lastReport.resumeFile }; const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'}); const url=URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download='ascendready_report.json'; a.click(); URL.revokeObjectURL(url); };
+
+    btnPDF.addEventListener('click', () => {
+      if(!lastReport) return; const { report:r, resumeFile }=lastReport; const { jsPDF } = window.jspdf;
+      const doc=new jsPDF({ unit:'pt', format:'a4' }); const margin=40; let y=margin;
+      doc.setFont('helvetica','bold'); doc.setFontSize(16); doc.text('AscendReady — ATS Resume Report', margin, y); y+=18;
+      doc.setFont('helvetica',''); doc.setFontSize(10); doc.text(`Generated: ${new Date().toLocaleString()}`, margin, y); doc.text(`Resume: ${resumeFile}`, 400, y, { align:'right', maxWidth: 155 }); y+=20;
+      doc.setFontSize(12); doc.setFont('helvetica','bold'); doc.text(`ATS Score: ${r.total}/100`, margin, y); y+=8;
+      doc.setDrawColor(220); doc.setFillColor(240); doc.roundedRect(margin, y, 515, 10, 5, 5, 'F');
+      doc.setFillColor(124,58,237); doc.roundedRect(margin, y, Math.max(0, Math.min(515, 515*(r.total/100))), 10, 5, 5, 'F');
+      y+=22; doc.setFont('helvetica',''); doc.text(`Word count: ${r.wordCount}`, margin, y); doc.text(`Action verbs: ${r.actionVerbCount}`, margin+170, y); doc.text(`Metrics: ${r.metricsCount}`, margin+320, y); doc.text(`Bulleted: ${r.bullets?'Yes':'No'}`, margin+430, y);
+      y+=16; doc.setFont('helvetica','bold'); doc.text('Strengths', margin, y); y+=12; doc.setFont('helvetica',''); r.strengths.slice(0,8).forEach(s=>{ doc.text(`• ${s}`, margin, y, { maxWidth:515 }); y+=14; });
+      y+=6; doc.setFont('helvetica','bold'); doc.text('Suggestions', margin, y); y+=12; doc.setFont('helvetica',''); r.suggests.slice(0,12).forEach((s,i)=>{ doc.text(`${i+1}. ${s}`, margin, y, { maxWidth:515 }); y+=14; });
+      y+=10; if(r.jd && (r.jd.present.length || r.jd.missing.length)){
+        doc.setFont('helvetica','bold'); doc.text(`Keyword Match vs JD — ${r.jd.pct}%`, margin, y); y+=8;
+        doc.autoTable({ startY: y+6, margin: { left: margin, right: margin }, styles: { fontSize: 9, cellPadding: 4, overflow:'linebreak' }, head: [['Present (sample up to 30)', 'Missing (top up to 30)']], body: [[ r.jd.present.slice(0,30).join(', '), r.jd.missing.slice(0,30).join(', ') ]] });
+      }
+      doc.save('ascendready_report.pdf');
+    });
+
+    btnCSV.addEventListener('click', () => {
+      if(!lastReport) return; const { report:r }=lastReport;
+      const rows=[["Keyword","Bucket"]];
+      if(r.jd && r.jd.missingBuckets){
+        const b=r.jd.missingBuckets;
+        const pushAll=(arr,bucket)=>Array.from(new Set(arr)).forEach(k=>rows.push([k,bucket]));
+        pushAll(b.Hard_Skills,'Hard_Skills'); pushAll(b.Platforms,'Platforms'); pushAll(b.Certifications,'Certifications'); pushAll(b.Soft_Skills,'Soft_Skills'); pushAll(b.Other,'Other');
+      }
+      const csv=rows.map(r=>r.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(',')).join('\n');
+      const blob=new Blob([csv],{ type:'text/csv;charset=utf-8;' }); const url=URL.createObjectURL(blob);
+      const a=document.createElement('a'); a.href=url; a.download='ascendready_missing_keywords.csv'; a.click(); URL.revokeObjectURL(url);
+    });
+
+    document.addEventListener('click', ()=>{ if(!lastReport) return; const r=lastReport.report; btnCSV.classList.toggle('hidden', !(r.jd && r.jd.missing && r.jd.missing.length)); });
+
+    // ===== Portfolio =====
+    function skillsFromResume(text){
+      const tokens=unique(tokenize(text));
+      const found=[]; [...hardSkillHints, ...platformHints].forEach(h=>{ if(tokens.some(t=>t.includes(h))) found.push(h.toUpperCase()); });
+      return Array.from(new Set(found)).sort();
+    }
+    function portfolioHTML(data){
+      const { report:r, resumeText, resumeFile }=data; const skills=skillsFromResume(resumeText); const lines=resumeText.split(/\n+/).filter(s=>s.trim().length>0).slice(0,120);
+      return `
+      <section style="font-family:Inter,system-ui,sans-serif;color:#e5e7eb">
+        <header style="padding:16px 0;margin-bottom:8px;border-bottom:1px solid #1f2a44">
+          <h1 style="font-family:Poppins,Inter,sans-serif;font-size:28px;margin:0">${(resumeFile||'Portfolio')}</h1>
+          <div style="color:#94a3b8;font-size:12px">Generated by AscendReady — ATS ${r.total}/100 • Keywords ${r.jd?.pct??'—'}%</div>
+        </header>
+        <div style="display:grid;grid-template-columns:1.2fr .8fr;gap:20px">
+          <div>
+            <h2 style="font-size:18px;margin:12px 0 4px 0">Experience / Highlights</h2>
+            <ul style="margin:6px 0 12px 18px;color:#e5e7eb;font-size:14px;line-height:1.5">
+              ${r.strengths.slice(0,6).map(s=>`<li>${s}</li>`).join('') || '<li>Update resume to populate highlights.</li>'}
+            </ul>
+            <h2 style="font-size:18px;margin:12px 0 4px 0">Sample Bullets</h2>
+            <ul style="margin:6px 0 12px 18px;color:#e5e7eb;font-size:14px;line-height:1.5">
+              ${(r.suggests||[]).slice(0,6).map(s=>`<li>${s.replace(/^\[[^\]]+\]\s?/,'')}</li>`).join('') || '<li>Add impact-oriented bullet points.</li>'}
+            </ul>
+          </div>
+          <aside>
+            <h3 style="font-size:16px;margin:12px 0 6px 0">Skills</h3>
+            <div>${skills.map(k=>`<span style="display:inline-block;margin:2px 4px;padding:4px 8px;border-radius:999px;background:rgba(34,197,94,.12);border:1px solid rgba(34,197,94,.35);color:#bbf7d0;font-size:12px;font-weight:700">${k}</span>`).join('')||'<span style="color:#94a3b8;font-size:12px">No skills detected — add a Skills section.</span>'}</div>
+            <h3 style="font-size:16px;margin:12px 0 6px 0">JD Keywords</h3>
+            <div style="font-size:12px;color:#94a3b8">Present: ${(r.jd?.present||[]).slice(0,20).join(', ')||'—'}</div>
+            <div style="font-size:12px;color:#94a3b8">Missing: ${(r.jd?.missing||[]).slice(0,12).join(', ')||'—'}</div>
+          </aside>
+        </div>
+        <details style="margin-top:10px"><summary style="cursor:pointer;color:#22d3ee">Raw Extract (first ~120 lines)</summary>
+          <pre style="white-space:pre-wrap;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;color:#cbd5e1;background:#0b1220;border:1px solid #1f2a44;border-radius:12px;padding:10px;max-height:260px;overflow:auto">${escapeHTML(lines.join('\n'))}</pre>
+        </details>
+      </section>`;
+    }
+    function escapeHTML(s){ return (s||'').replace(/[&<>"]+/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+
+    btnOpenPortfolio.addEventListener('click', ()=>{
+      if(!lastReport){ alert('Analyze a resume first.'); return; }
+      portfolioRoot.innerHTML=portfolioHTML(lastReport);
+      portfolioModal.classList.remove('hidden'); portfolioModal.classList.add('flex');
+      if(window.lucide) lucide.createIcons();
+      btnExportPortfolioHTML.classList.remove('hidden'); btnExportPortfolioPDF.classList.remove('hidden');
+    });
+    closePortfolio.addEventListener('click', ()=>{ portfolioModal.classList.add('hidden'); portfolioModal.classList.remove('flex'); });
+
+    btnExportPortfolioHTML.addEventListener('click', ()=>{
+      if(!lastReport) return;
+      const html=`<!doctype html><meta charset="utf-8"><title>Portfolio — ${lastReport.resumeFile||''}</title>${portfolioHTML(lastReport)}`;
+      const blob=new Blob([html],{type:'text/html'}); const url=URL.createObjectURL(blob);
+      const a=document.createElement('a'); a.href=url; a.download='portfolio.html'; a.click(); URL.revokeObjectURL(url);
+    });
+
+    btnExportPortfolioPDF.addEventListener('click', ()=>{
+      if(!lastReport) return; const { jsPDF }=window.jspdf; const doc=new jsPDF({ unit:'pt', format:'a4' }); let y=40;
+      doc.setFont('helvetica','bold'); doc.setFontSize(16); doc.text('Portfolio — AscendReady', 40, y); y+=18;
+      doc.setFont('helvetica',''); doc.setFontSize(10); doc.text(`Generated: ${new Date().toLocaleString()}`, 40, y); y+=16;
+      const r=lastReport.report; doc.setFontSize(12); doc.text(`ATS: ${r.total}/100 | JD Match: ${r.jd?.pct??'—'}%`, 40, y); y+=18;
+      doc.setFont('helvetica','bold'); doc.text('Highlights',40,y); y+=12; doc.setFont('helvetica',''); (r.strengths||[]).slice(0,7).forEach(s=>{ doc.text(`• ${s}`, 40, y, { maxWidth: 515 }); y+=14; });
+      y+=6; doc.setFont('helvetica','bold'); doc.text('Sample Bullets',40,y); y+=12; doc.setFont('helvetica',''); (r.suggests||[]).slice(0,7).forEach(s=>{ doc.text(`• ${s.replace(/^\[[^\]]+\]\s?/,'')}`, 40, y, { maxWidth: 515 }); y+=14; });
+      doc.save('portfolio.pdf');
+    });
+  </script>
+</body>
+</html>
